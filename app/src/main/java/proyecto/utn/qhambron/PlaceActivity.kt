@@ -1,4 +1,3 @@
-
 package proyecto.utn.qhambron
 
 import android.os.Bundle
@@ -15,7 +14,11 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.button.MaterialButton
-import proyecto.utn.qhambron.data.memory.RestaurantMemoryManager
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import proyecto.utn.qhambron.data.local.AppDatabase
+import proyecto.utn.qhambron.data.repository.RestaurantRepositoryImpl
 import proyecto.utn.qhambron.domain.model.PriceRange
 import proyecto.utn.qhambron.domain.model.Province
 import proyecto.utn.qhambron.domain.model.Restaurant
@@ -77,7 +80,9 @@ class PlaceActivity : AppCompatActivity() {
         }
 
         restaurantViewModel = RestaurantViewModel(
-            RestaurantMemoryManager()
+            RestaurantRepositoryImpl(
+                AppDatabase.getDatabase(this).restaurantDao()
+            )
         )
 
         initComponents()
@@ -186,49 +191,70 @@ class PlaceActivity : AppCompatActivity() {
 
     private fun loadRestaurantData() {
 
-        val restaurant = restaurantViewModel
-            .getRestaurantById(restaurantId)
+        btnSave.isEnabled = false
 
-        if (restaurant == null) {
+        lifecycleScope.launch {
+            try {
 
-            Toast.makeText(
-                this,
-                getString(R.string.restaurant_not_found),
-                Toast.LENGTH_SHORT
-            ).show()
+                val restaurant = restaurantViewModel
+                    .getRestaurantById(restaurantId)
 
-            finish()
-            return
+                if (restaurant == null) {
+
+                    Toast.makeText(
+                        this@PlaceActivity,
+                        getString(R.string.restaurant_not_found),
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                    finish()
+                    return@launch
+                }
+
+                etRestaurantName.setText(restaurant.name)
+                etDescription.setText(restaurant.description)
+
+                ratingBar.rating = restaurant.rating
+
+                restaurant.priceRange?.let {
+
+                    etMinimumPrice.setText(
+                        it.minimumPrice.toString()
+                    )
+
+                    etMaximumPrice.setText(
+                        it.maximumPrice.toString()
+                    )
+                }
+
+                selectSpinnerItem(
+                    spFoodType,
+                    restaurant.foodType
+                )
+
+                spProvince.setSelection(
+                    restaurant.province.ordinal + 1
+                )
+
+                spStatus.setSelection(
+                    restaurant.status.ordinal
+                )
+
+            } catch (e: CancellationException) {
+                throw e
+
+            } catch (e: Exception) {
+
+                Toast.makeText(
+                    this@PlaceActivity,
+                    e.message,
+                    Toast.LENGTH_LONG
+                ).show()
+
+            } finally {
+                btnSave.isEnabled = true
+            }
         }
-
-        etRestaurantName.setText(restaurant.name)
-        etDescription.setText(restaurant.description)
-
-        ratingBar.rating = restaurant.rating
-
-        restaurant.priceRange?.let {
-
-            etMinimumPrice.setText(
-                it.minimumPrice.toString()
-            )
-
-            etMaximumPrice.setText(
-                it.maximumPrice.toString()
-            )
-        }
-
-        selectSpinnerItem(
-            spFoodType,
-            restaurant.foodType
-        )
-
-        spProvince.setSelection(
-            restaurant.province.ordinal + 1
-        )
-
-        spStatus.setSelection(
-            restaurant.status.ordinal
-        )
     }
 
     private fun selectSpinnerItem(
@@ -263,7 +289,7 @@ class PlaceActivity : AppCompatActivity() {
         btnCamera.setOnClickListener {
 
             Toast.makeText(
-                this,
+                this@PlaceActivity,
                 getString(R.string.take_photo),
                 Toast.LENGTH_SHORT
             ).show()
@@ -272,7 +298,7 @@ class PlaceActivity : AppCompatActivity() {
         btnGallery.setOnClickListener {
 
             Toast.makeText(
-                this,
+                this@PlaceActivity,
                 getString(R.string.select_from_gallery),
                 Toast.LENGTH_SHORT
             ).show()
@@ -281,7 +307,7 @@ class PlaceActivity : AppCompatActivity() {
         btnSelectLocation.setOnClickListener {
 
             Toast.makeText(
-                this,
+                this@PlaceActivity,
                 btnSelectLocation.text,
                 Toast.LENGTH_SHORT
             ).show()
@@ -303,19 +329,40 @@ class PlaceActivity : AppCompatActivity() {
 
     private fun createRestaurant() {
 
-        val restaurant = buildRestaurant(
-            UUID.randomUUID().toString()
-        )
+        btnSave.isEnabled = false
 
-        restaurantViewModel.saveRestaurant(restaurant)
+        lifecycleScope.launch {
+            try {
 
-        Toast.makeText(
-            this,
-            getString(R.string.save_success),
-            Toast.LENGTH_SHORT
-        ).show()
+                val restaurant = buildRestaurant(
+                    UUID.randomUUID().toString()
+                )
 
-        finish()
+                restaurantViewModel.saveRestaurant(restaurant)
+
+                Toast.makeText(
+                    this@PlaceActivity,
+                    getString(R.string.save_success),
+                    Toast.LENGTH_SHORT
+                ).show()
+
+                finish()
+
+            } catch (e: CancellationException) {
+                throw e
+
+            } catch (e: Exception) {
+
+                Toast.makeText(
+                    this@PlaceActivity,
+                    e.message,
+                    Toast.LENGTH_LONG
+                ).show()
+
+            } finally {
+                btnSave.isEnabled = true
+            }
+        }
     }
 
     private fun showUpdateDialog() {
@@ -332,38 +379,59 @@ class PlaceActivity : AppCompatActivity() {
 
     private fun updateRestaurant() {
 
-        val existingRestaurant = restaurantViewModel
-            .getRestaurantById(restaurantId)
+        btnSave.isEnabled = false
 
-        if (existingRestaurant == null) {
+        lifecycleScope.launch {
+            try {
 
-            Toast.makeText(
-                this,
-                getString(R.string.restaurant_not_found),
-                Toast.LENGTH_SHORT
-            ).show()
+                val existingRestaurant = restaurantViewModel
+                    .getRestaurantById(restaurantId)
 
-            return
+                if (existingRestaurant == null) {
+
+                    Toast.makeText(
+                        this@PlaceActivity,
+                        getString(R.string.restaurant_not_found),
+                        Toast.LENGTH_SHORT
+                    ).show()
+
+                    return@launch
+                }
+
+                val formRestaurant = buildRestaurant(restaurantId)
+
+                val updatedRestaurant = formRestaurant.copy(
+                    photoUris = existingRestaurant.photoUris,
+                    location = existingRestaurant.location
+                )
+
+                restaurantViewModel.updateRestaurant(
+                    updatedRestaurant
+                )
+
+                Toast.makeText(
+                    this@PlaceActivity,
+                    getString(R.string.update_success),
+                    Toast.LENGTH_SHORT
+                ).show()
+
+                finish()
+
+            } catch (e: CancellationException) {
+                throw e
+
+            } catch (e: Exception) {
+
+                Toast.makeText(
+                    this@PlaceActivity,
+                    e.message,
+                    Toast.LENGTH_LONG
+                ).show()
+
+            } finally {
+                btnSave.isEnabled = true
+            }
         }
-
-        val formRestaurant = buildRestaurant(restaurantId)
-
-        val updatedRestaurant = formRestaurant.copy(
-            photoUris = existingRestaurant.photoUris,
-            location = existingRestaurant.location
-        )
-
-        restaurantViewModel.updateRestaurant(
-            updatedRestaurant
-        )
-
-        Toast.makeText(
-            this,
-            getString(R.string.update_success),
-            Toast.LENGTH_SHORT
-        ).show()
-
-        finish()
     }
 
     private fun buildRestaurant(id: String): Restaurant {
@@ -434,7 +502,7 @@ class PlaceActivity : AppCompatActivity() {
         if (spFoodType.selectedItemPosition == 0) {
 
             Toast.makeText(
-                this,
+                this@PlaceActivity,
                 getString(R.string.error_required_food_type),
                 Toast.LENGTH_SHORT
             ).show()
@@ -445,7 +513,7 @@ class PlaceActivity : AppCompatActivity() {
         if (spProvince.selectedItemPosition == 0) {
 
             Toast.makeText(
-                this,
+                this@PlaceActivity,
                 getString(R.string.error_required_province),
                 Toast.LENGTH_SHORT
             ).show()
@@ -467,7 +535,7 @@ class PlaceActivity : AppCompatActivity() {
         ) {
 
             Toast.makeText(
-                this,
+                this@PlaceActivity,
                 getString(R.string.error_incomplete_price),
                 Toast.LENGTH_SHORT
             ).show()
@@ -482,7 +550,7 @@ class PlaceActivity : AppCompatActivity() {
         ) {
 
             Toast.makeText(
-                this,
+                this@PlaceActivity,
                 getString(R.string.error_invalid_price),
                 Toast.LENGTH_SHORT
             ).show()

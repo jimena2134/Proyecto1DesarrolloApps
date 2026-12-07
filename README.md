@@ -2,154 +2,177 @@
 
 ## Descripción del proyecto
 
-QHambron es una aplicación móvil que permitirá a los usuarios registrar y organizar restaurantes y lugares de comida que hayan visitado o que les gustaría conocer.
+QHambron es una aplicación móvil que permite a los usuarios registrar y organizar restaurantes y lugares de comida que hayan visitado o que les gustaría conocer.
 
 La idea del proyecto es facilitar que las personas puedan guardar información de diferentes establecimientos, ya que muchas veces encontramos lugares interesantes para comer, pero después olvidamos sus nombres o ubicaciones.
 
-Por medio de la aplicación, los usuarios podrán crear una lista personal de restaurantes, agregar fotografías, consultar sus ubicaciones y llevar un control de los lugares visitados y los que tienen pendientes.
+Por medio de la aplicación, los usuarios pueden crear una lista personal de restaurantes, consultar su información, llevar un control de los lugares visitados y los que tienen pendientes, y conservar sus datos gracias a una base de datos local.
 
 ## Integrantes
 
 - Diana Gómez Alvarado
 - Jimena Acosta
 
+## Video demostrativo
+
+🎥 **Enlace al video:** [Ver video demostrativo](PEGAR_AQUI_EL_ENLACE_DEL_VIDEO)
+
+En el video se muestra la aplicación en funcionamiento y se explican las funcionalidades desarrolladas hasta la Tarea 6.
+
 ## Organización del trabajo
 
-
+### Etapa inicial
 
 - **Jimena Acosta:** Encargada del diseño de los mockups de las pantallas de la aplicación, considerando buenas prácticas de UX y manteniendo una interfaz sencilla y consistente.
 - **Diana Gómez Alvarado:** Encargada de la documentación del proyecto, incluyendo la descripción, objetivos, funcionalidades y organización del README.
 
+### Tarea 6 – Funcionalidad completa con base de datos
 
+- **Jimena Acosta:** Implementación de la base de datos con Room (entidad, DAO, base de datos, repositorio y ViewModel), creación y actualización de restaurantes, lista, búsqueda y filtros.
+- **Diana Gómez Alvarado:** Consulta detallada de restaurantes desde la base de datos, eliminación de restaurantes, comprobación de los diálogos de confirmación y actualización del README.
 
 ## Objetivo del proyecto
 
 Desarrollar una aplicación móvil que permita registrar, organizar y consultar lugares de comida de manera sencilla, utilizando diferentes funcionalidades que faciliten el manejo de la información.
 
+## Estado del proyecto (Tarea 6)
+
+### Funcionalidades completadas
+
+- **Pantalla de inicio** con acceso para agregar un lugar y navegación hacia la lista.
+- **Crear restaurantes:** formulario con nombre, tipo de comida, provincia, descripción, rango de precio, calificación y estado, con validaciones.
+- **Consultar restaurantes:** pantalla de detalle que carga la información desde la base de datos por medio del ID del restaurante.
+- **Actualizar restaurantes:** edición de la información con diálogo de confirmación antes de guardar los cambios.
+- **Eliminar restaurantes:** eliminación con diálogo de confirmación; el registro solo se elimina si el usuario confirma la acción.
+- **Lista de restaurantes** que se actualiza automáticamente después de registrar, modificar o eliminar un lugar.
+- **Búsqueda por nombre** y selección de un restaurante para consultarlo y editarlo.
+- **Filtros** por tipo de comida, provincia y estado (Visitado / Quiero visitar).
+- **Persistencia de datos:** la información se conserva al cerrar y volver a abrir la aplicación.
+- **Pantalla de ubicación** con dos modos: ver ubicación y seleccionar ubicación (diseño preparado).
+- **Textos en español e inglés** mediante `strings.xml`.
+
+### Funcionalidades pendientes
+
+- **Cámara y galería:** los botones "Tomar foto" y "Seleccionar de galería" están en la pantalla, pero todavía no abren la cámara ni la galería.
+- **Carrusel de fotografías** en la pantalla de detalle (actualmente se muestra una imagen por defecto).
+- **Mapa real:** la pantalla de mapa está diseñada con un marcador de ejemplo, pero aún no se integra un servicio de mapas.
+- **Selección de ubicación desde el formulario:** el botón "Seleccionar ubicación" todavía no abre la pantalla del mapa.
+
+## Implementación de la base de datos Room
+
+Para almacenar la información de forma permanente se utilizó **Room**, la librería de persistencia de Android basada en SQLite. Antes de esta tarea los datos se guardaban temporalmente en memoria y se perdían al cerrar la aplicación.
+
+### Componentes
+
+| Archivo | Descripción |
+|---|---|
+| `RestaurantEntity.kt` | Representa la tabla `restaurants` de la base de datos. Incluye funciones para convertir entre la entidad y el modelo `Restaurant`. |
+| `IRestaurantDao.kt` | Define las operaciones de acceso a datos: consultar todos los restaurantes, consultar por ID, insertar, actualizar y eliminar. |
+| `AppDatabase.kt` | Configura la base de datos local `qhambron_database`. |
+| `IRestaurantRepository.kt` | Define las operaciones que la aplicación puede realizar con los restaurantes. |
+| `RestaurantRepositoryImpl.kt` | Implementa el repositorio y se comunica con Room por medio del DAO. |
+| `RestaurantViewModel.kt` | Comunica las pantallas con el repositorio. |
+
+### Funcionamiento
+
+- La lista de restaurantes se obtiene mediante un `Flow`, por lo que se actualiza automáticamente cuando cambia la información en la base de datos.
+- Las operaciones de consulta, inserción, actualización y eliminación se ejecutan con funciones `suspend` y corrutinas (`lifecycleScope`), para no bloquear la interfaz.
+- La pantalla de detalle recibe únicamente el ID del restaurante y consulta sus datos en la base de datos. Además, vuelve a cargarlos al regresar de la pantalla de edición, para mostrar siempre la información actualizada.
+- Los datos se almacenan **localmente en cada dispositivo**; no se sincronizan entre dispositivos.
+
 ## Funcionalidades principales
 
 ### 1. CRUD de lugares de comida
 
-La aplicación permitirá que los usuarios administren los restaurantes y establecimientos que deseen guardar.
-
-Se podrán realizar las siguientes acciones:
+La aplicación permite que los usuarios administren los restaurantes y establecimientos que deseen guardar.
 
 - **Crear:** Agregar nuevos lugares de comida.
 - **Consultar:** Ver la información de los establecimientos registrados.
 - **Actualizar:** Modificar los datos de un lugar.
 - **Eliminar:** Borrar establecimientos que ya no se quieran mantener en la lista.
 
-Cada registro podrá incluir información como el nombre, tipo de comida, provincia, descripción, rango de precio, calificación, estado, fotografía y ubicación.
+Cada registro incluye información como el nombre, tipo de comida, provincia, descripción, rango de precio, calificación y estado. La fotografía y la ubicación están contempladas en el modelo y forman parte de las funcionalidades pendientes.
 
 ### 2. Lista con filtros personalizados
 
-QHambron contará con una lista donde se mostrarán todos los establecimientos registrados por el usuario.
-
-Para facilitar la búsqueda, se podrán aplicar los siguientes filtros:
+QHambron cuenta con una lista donde se muestran todos los establecimientos registrados por el usuario, con búsqueda por nombre y los siguientes filtros:
 
 - **Tipo de comida:** Hamburguesas, pizza, comida típica, cafeterías, postres, entre otros.
 - **Provincia:** Permite buscar lugares según la provincia donde se encuentran.
-- **Estado:** Permitirá clasificar los establecimientos en dos categorías:
+- **Estado:**
   - **Visitado:** Lugares de comida que el usuario ya ha conocido.
   - **Quiero visitar:** Lugares que el usuario desea conocer en el futuro.
 
-Estos filtros ayudarán a encontrar los establecimientos de una manera más rápida y organizada.
-
-### 3. Acceso a cámara o galería
+### 3. Acceso a cámara o galería *(pendiente)*
 
 La aplicación permitirá agregar hasta cinco fotografías por lugar, ya sea tomando imágenes con la cámara o seleccionándolas desde la galería. Estas fotografías podrán visualizarse en la pantalla de detalle mediante un carrusel de imágenes.
 
 ### 4. Ventanas Dialog
 
-Se utilizarán ventanas emergentes para confirmar algunas acciones dentro de la aplicación.
+Se utilizan ventanas emergentes para confirmar acciones importantes:
 
-Por ejemplo, cuando el usuario quiera eliminar un restaurante, aparecerá un mensaje preguntando si está seguro de realizar esta acción.
+- **Eliminar un restaurante:** se muestra el mensaje "¿Eliminar lugar?" con el nombre del restaurante. El usuario puede **Cancelar** (mantener el registro) o **Eliminar** (confirmar la acción).
+- **Actualizar un restaurante:** se solicita confirmación antes de guardar los cambios.
 
-El usuario tendrá dos opciones:
+Esto evita que se elimine o modifique información por accidente.
 
-- **Cancelar:** Mantener el registro.
-- **Eliminar:** Confirmar que desea borrar el establecimiento.
+### 5. Mapa de ubicaciones *(parcialmente implementado)*
 
-Esto permitirá evitar que se elimine información por accidente.
+La pantalla de mapa ya cuenta con su diseño y con dos modos de uso:
 
-### 5. Mapa de ubicaciones
+- **Ver ubicación:** muestra el nombre del restaurante y su dirección.
+- **Seleccionar ubicación:** permite confirmar la ubicación de un lugar.
 
-QHambron contará con una función de mapa que permitirá consultar la ubicación de los establecimientos registrados.
-
-Al agregar un nuevo lugar, el usuario podrá seleccionar su ubicación en el mapa. Esta ubicación se guardará mediante coordenadas de latitud y longitud.
-
-Posteriormente, desde la pantalla de detalle del establecimiento, el usuario podrá visualizar su ubicación mediante un marcador en el mapa.
-
-Esto permite que el mapa sea sencillo de implementar y cumpla con el requisito del profesor.
+La integración con un servicio de mapas real y el guardado de coordenadas desde el formulario están pendientes.
 
 ## Funcionamiento de la aplicación
 
-Al ingresar a QHambron, el usuario encontrará una pantalla de inicio desde la cual podrá agregar un nuevo lugar o acceder a la lista de establecimientos registrados.
+Al ingresar a QHambron, el usuario encuentra una pantalla de inicio desde la cual puede agregar un nuevo lugar o acceder a la lista de establecimientos registrados.
 
-Desde la lista podrá agregar nuevos establecimientos, aplicar filtros y seleccionar un lugar para consultar su información completa.
+Desde la lista puede agregar nuevos establecimientos, buscar por nombre, aplicar filtros y seleccionar un lugar para consultar su información completa.
 
-Al registrar un establecimiento, el usuario podrá ingresar datos como nombre, tipo de comida, provincia, descripción, rango de precio, calificación, estado, fotografía y ubicación.
+Desde la pantalla de detalle puede ver la ubicación, editar el lugar o eliminarlo. Toda la información queda almacenada localmente en el dispositivo mediante Room.
 
-También podrá editar la información de los lugares registrados, eliminar establecimientos y visualizar sus ubicaciones en el mapa.
+## Alcance
 
-Toda la información quedará almacenada localmente en el dispositivo, permitiendo que el usuario organice sus propios lugares de comida.
+QHambron es una aplicación móvil de uso personal, donde cada usuario administra sus propios lugares de comida.
 
-## Alcance inicial
+Los establecimientos registrados se almacenan localmente y no se comparten con otros usuarios.
 
-QHambron será una aplicación móvil de uso personal, donde cada usuario podrá administrar sus propios lugares de comida.
-
-Los establecimientos registrados serán almacenados localmente y no se compartirán públicamente con otros usuarios.
-
-La primera versión de la aplicación no incluirá funciones de pedidos, reservaciones, pagos, comentarios públicos ni interacción entre usuarios.
-
-El proyecto se enfocará principalmente en registrar, organizar, consultar y administrar lugares de comida de una manera sencilla.
+La aplicación no incluye funciones de pedidos, reservaciones, pagos, comentarios públicos ni interacción entre usuarios.
 
 ## Pantallas de la aplicación
 
-Para el desarrollo de QHambron se proponen las siguientes pantallas:
+1. **Inicio:** Pantalla principal. Permite agregar un nuevo lugar y navegar hacia la lista de establecimientos.
+2. **Lista de lugares:** Muestra los restaurantes registrados, con búsqueda y filtros.
+3. **Detalle del lugar:** Muestra la información completa de un establecimiento y permite ver su ubicación, editarlo o eliminarlo.
+4. **Agregar lugar:** Formulario para registrar nuevos establecimientos.
+5. **Editar lugar:** Utiliza el mismo formulario en modo edición para modificar un establecimiento registrado.
+6. **Mapa:** Pantalla para ver o seleccionar la ubicación de un establecimiento.
 
-1. **Inicio:** Será la pantalla principal de la aplicación. Permitirá acceder rápidamente al formulario para agregar un nuevo lugar y navegar hacia la lista de establecimientos registrados.
-2. **Lista de lugares:** Mostrará los restaurantes y establecimientos registrados por el usuario. Contará con opciones de búsqueda y filtros personalizados.
-3. **Detalle del lugar:** Permitirá consultar la información completa de un establecimiento, incluyendo fotografía, tipo de comida, provincia, precio, calificación, estado, descripción y ubicación.
-4. **Agregar lugar:** Contendrá un formulario donde el usuario podrá registrar nuevos establecimientos, agregar fotografías y seleccionar su ubicación.
-5. **Editar lugar:** Permitirá modificar la información de un establecimiento registrado anteriormente.
-6. **Mapa:** Permitirá visualizar la ubicación guardada de un establecimiento mediante un marcador. También se utilizará al agregar o editar un lugar para seleccionar o modificar su ubicación.
+Además, se utiliza un **Dialog de confirmación** al eliminar y al actualizar un establecimiento.
 
-Además, se utilizará una ventana **Dialog de confirmación** cuando el usuario desee eliminar un establecimiento, para evitar que se borre información accidentalmente.
+## Tecnologías utilizadas
 
-## Tecnologías propuestas
+- **Android Studio:** Entorno de desarrollo.
+- **Kotlin:** Lenguaje de programación.
+- **Room:** Base de datos local para almacenar los restaurantes.
+- **Corrutinas y Flow:** Para ejecutar las operaciones de la base de datos sin bloquear la interfaz.
+- **ViewModel y patrón repositorio:** Para separar la lógica de datos de las pantallas.
+- **Material Components:** Botones, tarjetas y elementos visuales.
+- **GitHub:** Control de versiones y administración de cambios mediante ramas y Pull Requests.
 
-Para el desarrollo de la aplicación se contempla utilizar las siguientes herramientas:
+## Flujo de trabajo en GitHub
 
-- **Android Studio:** Entorno de desarrollo para crear la aplicación móvil.
-- **Kotlin:** Lenguaje de programación utilizado para desarrollar las funcionalidades.
-- **Base de datos local:** Para almacenar la información de los establecimientos registrados por el usuario.
-- **Cámara y galería de Android:** Para tomar fotografías o seleccionar imágenes del dispositivo.
-- **Google Maps u otra alternativa:** Para seleccionar y visualizar las ubicaciones de los establecimientos.
-- **GitHub:** Para almacenar el proyecto, documentar los avances y administrar los cambios mediante Pull Requests.
+1. Se crea la rama `Dev` a partir de `main`.
+2. Cada integrante trabaja en su propia rama a partir de `Dev` y actualiza constantemente su rama con los cambios de `Dev`.
+3. Cada integrante realiza un Pull Request de su rama hacia `Dev`, que es aprobado por la compañera.
+4. Al finalizar la tarea, se realiza un Pull Request de `Dev` hacia `main`, con el profesor como revisor.
 
 ## Mockups
 
-Los mockups de QHambron representan el diseño inicial de las pantallas que tendrá la aplicación.
+Los mockups de QHambron representan el diseño de las pantallas de la aplicación. Fueron elaborados considerando buenas prácticas de experiencia de usuario (UX), buscando una interfaz minimalista, intuitiva y fácil de utilizar.
 
-Estos diseños se elaborarán considerando buenas prácticas de experiencia de usuario (UX), buscando una interfaz minimalista, intuitiva y fácil de utilizar.
+Se utilizó una paleta de colores cálidos, principalmente naranja y coral, acompañados de tonos beige, amarillo y verde suave.
 
-Se utilizará una paleta de colores cálidos, principalmente naranja y coral, acompañados de tonos beige, amarillo y verde suave.
-
-Las pantallas mantendrán una estructura visual consistente, con botones identificables, navegación sencilla y una distribución organizada de la información.
-
-A continuación, se presentan los mockups de las pantallas propuestas:
-
-### Pantalla de inicio
-
-### Lista de lugares
-
-### Detalle del lugar
-
-### Agregar lugar
-
-### Editar lugar
-
-### Mapa
-
-### Dialog de eliminación
+Los mockups se encuentran en la carpeta `MockupsQhambron` del repositorio.

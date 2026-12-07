@@ -1,4 +1,3 @@
-
 package proyecto.utn.qhambron
 
 import android.content.Intent
@@ -17,7 +16,11 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import proyecto.utn.qhambron.adapter.RestaurantAdapter
-import proyecto.utn.qhambron.data.memory.RestaurantMemoryManager
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
+import proyecto.utn.qhambron.data.local.AppDatabase
+import proyecto.utn.qhambron.data.repository.RestaurantRepositoryImpl
 import proyecto.utn.qhambron.domain.model.Province
 import proyecto.utn.qhambron.domain.model.Restaurant
 import proyecto.utn.qhambron.domain.model.RestaurantFilter
@@ -44,6 +47,7 @@ class PlaceListActivity : AppCompatActivity() {
     private lateinit var restaurantAdapter: RestaurantAdapter
 
     private val restaurantList = mutableListOf<Restaurant>()
+    private var allRestaurants = emptyList<Restaurant>()
 
     private var selectedFoodType: String? = null
     private var selectedProvince: Province? = null
@@ -74,21 +78,24 @@ class PlaceListActivity : AppCompatActivity() {
         }
 
         restaurantViewModel = RestaurantViewModel(
-            RestaurantMemoryManager()
+            RestaurantRepositoryImpl(
+                AppDatabase.getDatabase(this).restaurantDao()
+            )
         )
 
         initComponents()
         setupRecyclerView()
         setupListeners()
-        loadRestaurants()
-    }
 
-    override fun onResume() {
-        super.onResume()
+        lifecycleScope.launch {
 
-        if (::restaurantViewModel.isInitialized &&
-            ::restaurantAdapter.isInitialized) {
-            loadRestaurants()
+            restaurantViewModel.observeRestaurants()
+                .collect { restaurants ->
+
+                    allRestaurants = restaurants
+
+                    loadRestaurants()
+                }
         }
     }
 
@@ -190,7 +197,7 @@ class PlaceListActivity : AppCompatActivity() {
             .trim()
 
         val filteredRestaurants = restaurantViewModel
-            .filterRestaurants(filter)
+            .filterRestaurants(allRestaurants, filter)
             .filter { restaurant ->
 
                 restaurant.name.contains(

@@ -15,7 +15,7 @@ Por medio de la aplicación, los usuarios pueden crear una lista personal de res
 
 ## Video demostrativo
 
-🎥 **Enlace al video:** [Ver video demostrativo](PEGAR_AQUI_EL_ENLACE_DEL_VIDEO)
+🎥 **Enlace al video:** https://drive.google.com/file/d/1WOqgbCTdIZpBMOBUbdn-EhftDLhHTf26/view?usp=sharing
 
 En el video se muestra la aplicación en funcionamiento y se explican las funcionalidades desarrolladas hasta la Tarea 6.
 
@@ -52,6 +52,11 @@ Desarrollar una aplicación móvil que permita registrar, organizar y consultar 
 - **Textos en español e inglés** mediante `strings.xml`.
 
 ### Funcionalidades pendientes
+
+Las siguientes funcionalidades forman parte de la propuesta inicial del proyecto, 
+pero no se implementaron en esta etapa porque  no se  desarrollaron en las prácticas semanales del curso. 
+Se decidió no incorporarlas antes de verlas en clase, para no agregar funcionalidades que no siguieran la forma de trabajo vista en el curso. 
+Se mantienen como pendientes para una próxima entrega.
 
 - **Cámara y galería:** los botones "Tomar foto" y "Seleccionar de galería" están en la pantalla, pero todavía no abren la cámara ni la galería.
 - **Carrusel de fotografías** en la pantalla de detalle (actualmente se muestra una imagen por defecto).

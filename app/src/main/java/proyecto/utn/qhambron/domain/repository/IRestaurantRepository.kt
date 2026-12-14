@@ -1,13 +1,17 @@
 package proyecto.utn.qhambron.domain.repository
 
+import kotlinx.coroutines.flow.Flow
 import proyecto.utn.qhambron.domain.model.Restaurant
-import proyecto.utn.qhambron.domain.model.RestaurantFilter
 
 interface IRestaurantRepository {
-    fun getRestaurants(): List<Restaurant>
-    fun getById(id: String): Restaurant?
-    fun addRestaurant(restaurant: Restaurant)
-    fun updateRestaurant(restaurant: Restaurant)
-    fun deleteRestaurant(id: String)
-    fun filterRestaurants(filter: RestaurantFilter): List<Restaurant>
+
+    fun observeRestaurants(): Flow<List<Restaurant>>
+
+    suspend fun getById(id: String): Restaurant?
+
+    suspend fun addRestaurant(restaurant: Restaurant)
+
+    suspend fun updateRestaurant(restaurant: Restaurant)
+
+    suspend fun deleteRestaurant(id: String)
 }

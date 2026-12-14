@@ -14,13 +14,18 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
-import proyecto.utn.qhambron.data.memory.RestaurantMemoryManager
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import proyecto.utn.qhambron.data.local.AppDatabase
+import proyecto.utn.qhambron.data.repository.RestaurantRepositoryImpl
+import proyecto.utn.qhambron.domain.model.Restaurant
 import proyecto.utn.qhambron.viewmodel.RestaurantViewModel
 
 /**
- * Activity that displays the details of a selected restaurant and lets the user
- * view its location, edit it or delete it.
+ * Activity that loads a restaurant from the local Room database by its ID,
+ * displays its details and lets the user view its location, edit it or delete it.
  */
 class PlaceDetailActivity : AppCompatActivity() {
 
@@ -32,8 +37,11 @@ class PlaceDetailActivity : AppCompatActivity() {
     private lateinit var btnStatusTag: MaterialButton
     private lateinit var tvPriceRange: TextView
     private lateinit var tvPlaceDescription: TextView
+    private lateinit var btnDeletePlace: MaterialButton
     private lateinit var restaurantViewModel: RestaurantViewModel
+
     private var restaurantId: String = ""
+    private var currentRestaurant: Restaurant? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -45,7 +53,11 @@ class PlaceDetailActivity : AppCompatActivity() {
             insets
         }
 
-        restaurantViewModel = RestaurantViewModel(RestaurantMemoryManager())
+        restaurantViewModel = RestaurantViewModel(
+            RestaurantRepositoryImpl(
+                AppDatabase.getDatabase(this).restaurantDao()
+            )
+        )
 
         ivPlacePhoto = findViewById<ImageView>(R.id.ivPlacePhoto)
         tvPlaceName = findViewById<TextView>(R.id.tvPlaceName)
@@ -55,13 +67,13 @@ class PlaceDetailActivity : AppCompatActivity() {
         btnStatusTag = findViewById<MaterialButton>(R.id.btnStatusTag)
         tvPriceRange = findViewById<TextView>(R.id.tvPriceRange)
         tvPlaceDescription = findViewById<TextView>(R.id.tvPlaceDescription)
+        btnDeletePlace = findViewById<MaterialButton>(R.id.btnDeletePlace)
 
         val btnBack = findViewById<ImageButton>(R.id.btnBack)
         val btnViewLocation = findViewById<MaterialButton>(R.id.btnViewLocation)
         val btnEditPlace = findViewById<MaterialButton>(R.id.btnEditPlace)
-        val btnDeletePlace = findViewById<MaterialButton>(R.id.btnDeletePlace)
 
-        loadPlaceData()
+        restaurantId = intent.getStringExtra("RESTAURANT_ID") ?: ""
 
         btnBack.setOnClickListener(View.OnClickListener{ view ->
             finish()
@@ -80,32 +92,56 @@ class PlaceDetailActivity : AppCompatActivity() {
         })
     }
 
+    override fun onResume() {
+        super.onResume()
+        loadPlaceData()
+    }
+
     private fun loadPlaceData(){
-        try {
-            restaurantId = intent.getStringExtra("RESTAURANT_ID") ?: ""
-            tvPlaceName.text = intent.getStringExtra("RESTAURANT_NAME") ?: ""
-            tvPlaceRating.text = getString(R.string.rating_format,
-                intent.getFloatExtra("RATING", 0f))
-            tvPlaceDescription.text = intent.getStringExtra("DESCRIPTION") ?: ""
+        lifecycleScope.launch {
+            try {
+                val restaurant = restaurantViewModel.getRestaurantById(restaurantId)
 
-            btnFoodTypeTag.text = intent.getStringExtra("FOOD_TYPE") ?: ""
-            btnProvinceTag.text = getProvinceText(intent.getStringExtra("PROVINCE"))
-            btnStatusTag.text = getStatusText(intent.getStringExtra("STATUS"))
+                if (restaurant == null){
+                    Toast.makeText(this@PlaceDetailActivity,
+                        getString(R.string.restaurant_not_found),
+                        Toast.LENGTH_SHORT).show()
+                    finish()
+                    return@launch
+                }
 
-            btnFoodTypeTag.isVisible = btnFoodTypeTag.text.isNotEmpty()
-            btnProvinceTag.isVisible = btnProvinceTag.text.isNotEmpty()
-            btnStatusTag.isVisible = btnStatusTag.text.isNotEmpty()
+                currentRestaurant = restaurant
+                showRestaurant(restaurant)
 
-            if (intent.hasExtra("MINIMUM_PRICE") && intent.hasExtra("MAXIMUM_PRICE")){
-                tvPriceRange.text = getString(R.string.price_range_format,
-                    intent.getDoubleExtra("MINIMUM_PRICE", 0.0),
-                    intent.getDoubleExtra("MAXIMUM_PRICE", 0.0))
-            }else{
-                tvPriceRange.isVisible = false
+            }catch (e: CancellationException){
+                throw e
+            }catch (e: Exception){
+                Toast.makeText(this@PlaceDetailActivity, e.message.toString(),
+                    Toast.LENGTH_LONG).show()
             }
-        }catch (e: Exception){
-            Toast.makeText(this, e.message.toString(),
-                Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun showRestaurant(restaurant: Restaurant){
+        tvPlaceName.text = restaurant.name
+        tvPlaceRating.text = getString(R.string.rating_format, restaurant.rating)
+        tvPlaceDescription.text = restaurant.description
+
+        btnFoodTypeTag.text = restaurant.foodType
+        btnProvinceTag.text = getProvinceText(restaurant.province.name)
+        btnStatusTag.text = getStatusText(restaurant.status.name)
+
+        btnFoodTypeTag.isVisible = btnFoodTypeTag.text.isNotEmpty()
+        btnProvinceTag.isVisible = btnProvinceTag.text.isNotEmpty()
+        btnStatusTag.isVisible = btnStatusTag.text.isNotEmpty()
+
+        val priceRange = restaurant.priceRange
+        if (priceRange != null){
+            tvPriceRange.text = getString(R.string.price_range_format,
+                priceRange.minimumPrice, priceRange.maximumPrice)
+            tvPriceRange.isVisible = true
+        }else{
+            tvPriceRange.isVisible = false
         }
     }
 
@@ -132,7 +168,7 @@ class PlaceDetailActivity : AppCompatActivity() {
 
     private fun openEditPlace(){
         val editIntent = Intent(this, PlaceActivity::class.java)
-        editIntent.putExtras(intent)
+        editIntent.putExtra("RESTAURANT_ID", restaurantId)
         editIntent.putExtra("EDIT_MODE", true)
         startActivity(editIntent)
     }
@@ -141,7 +177,7 @@ class PlaceDetailActivity : AppCompatActivity() {
         val locationIntent = Intent(this, LocationActivity::class.java)
         locationIntent.putExtra("SELECTION_MODE", false)
         locationIntent.putExtra("RESTAURANT_NAME", tvPlaceName.text.toString())
-        locationIntent.putExtra("LOCATION_NAME", intent.getStringExtra("LOCATION_NAME"))
+        locationIntent.putExtra("LOCATION_NAME", currentRestaurant?.location?.name)
         startActivity(locationIntent)
     }
 
@@ -175,14 +211,22 @@ class PlaceDetailActivity : AppCompatActivity() {
     }
 
     private fun deletePlace(){
-        try {
-            restaurantViewModel.removeRestaurant(restaurantId)
-            Toast.makeText(this, getString(R.string.delete_success),
-                Toast.LENGTH_LONG).show()
-            finish()
-        }catch (e: Exception){
-            Toast.makeText(this, e.message.toString(),
-                Toast.LENGTH_LONG).show()
+        btnDeletePlace.isEnabled = false
+
+        lifecycleScope.launch {
+            try {
+                restaurantViewModel.removeRestaurant(restaurantId)
+                Toast.makeText(this@PlaceDetailActivity,
+                    getString(R.string.delete_success),
+                    Toast.LENGTH_LONG).show()
+                finish()
+            }catch (e: CancellationException){
+                throw e
+            }catch (e: Exception){
+                btnDeletePlace.isEnabled = true
+                Toast.makeText(this@PlaceDetailActivity, e.message.toString(),
+                    Toast.LENGTH_LONG).show()
+            }
         }
     }
 }
